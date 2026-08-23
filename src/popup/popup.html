@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>CR Subtitle Downloader</title>
+        <link rel="stylesheet" href="popup.css" />
+    </head>
+    <body>
+        <div class="popup-container">
+            <!-- Header -->
+            <header class="popup-header">
+                <div class="header-brand">
+                    <svg class="header-icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path
+                            d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"
+                            fill="currentColor"
+                        />
+                    </svg>
+                    <h1 class="header-title">CR Subtitle DL</h1>
+                </div>
+                <span class="header-version">v1.0.0</span>
+            </header>
+
+            <!-- Episode Info -->
+            <section class="episode-info" id="episode-info">
+                <div class="episode-placeholder" id="episode-placeholder">
+                    <svg class="placeholder-icon" viewBox="0 0 24 24" fill="none">
+                        <path
+                            d="M21 3H3c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H3V5h18v14zM10 8v8l6-4-6-4z"
+                            fill="currentColor"
+                        />
+                    </svg>
+                    <p>Buka halaman <strong>Watch</strong> di Crunchyroll untuk mendeteksi subtitle</p>
+                </div>
+                <div class="episode-details" id="episode-details" style="display: none">
+                    <div class="episode-series" id="episode-series"></div>
+                    <div class="episode-title" id="episode-title"></div>
+                    <div class="episode-meta" id="episode-meta"></div>
+                </div>
+            </section>
+
+            <!-- Subtitle List -->
+            <section class="subtitle-section" id="subtitle-section" style="display: none">
+                <!-- Filter Tabs -->
+                <div class="filter-tabs">
+                    <button class="filter-tab active" data-filter="all" id="tab-all">Semua</button>
+                    <button class="filter-tab" data-filter="subtitle" id="tab-subtitle">Subtitle</button>
+                    <button class="filter-tab" data-filter="caption" id="tab-caption">CC</button>
+                </div>
+
+                <!-- Subtitle Items -->
+                <div class="subtitle-list" id="subtitle-list"></div>
+
+                <!-- Bulk Actions -->
+                <div class="bulk-actions">
+                    <button class="btn btn-primary btn-download-all" id="btn-download-all">
+                        <svg viewBox="0 0 24 24" fill="none" width="16" height="16">
+                            <path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" fill="currentColor" />
+                        </svg>
+                        Download Semua
+                    </button>
+                </div>
+            </section>
+
+            <!-- Status Bar -->
+            <footer class="status-bar">
+                <span class="status-indicator" id="status-indicator"></span>
+                <span class="status-text" id="status-text">Menunggu data...</span>
+            </footer>
+        </div>
+
+        <script src="popup.js"></script>
+    </body>
+</html>

@@ -1,0 +1,41 @@
+{
+  "name": "downloader-extension",
+  "description": "Browser extension to download subtitles from Crunchyroll",
+  "author": "Yurasubs",
+  "version": "1.0.0",
+  "homepage": "https://github.com/Yurasubs/downloader-extension",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Yurasubs/downloader-extension.git"
+  },
+  "type": "module",
+  "private": true,
+  "devDependencies": {
+    "@types/bun": "^1.4.0",
+    "@types/node": "^26.2.0",
+    "@types/webextension-polyfill": "^0.12.5",
+    "bun": "^1.4.0",
+    "crx3": "^2.0.0",
+    "oxfmt": "^0.64.0",
+    "oxlint": "latest",
+    "typescript": "^7.0.2",
+    "web-ext": "^10.6.0",
+    "webextension-polyfill": "^0.12.0"
+  },
+  "scripts": {
+    "format": "oxfmt src",
+    "lint": "oxlint src",
+    "lint:fix": "oxlint --fix src",
+    "clean": "rm -rf dist && rm -rf build",
+    "build:manifestv2": "bun run src/manifest/v2.ts",
+    "build:manifestv3": "bun run src/manifest/v3.ts",
+    "build:bundle": "bun build src/interceptor/index.ts --outdir dist --minify && bun build src/content/index.ts --outdir dist/content --minify && bun build src/background/index.ts --outdir dist/background --minify && bun build src/popup/popup.ts --outdir dist/popup --minify",
+    "build:v2": "bun run clean && bun run build:manifestv2 && bun run build:bundle && bun run build:ext",
+    "build:v3": "bun run clean && bun run build:manifestv3 && bun run build:bundle && bun run build:crx",
+    "build:ext": "web-ext build --source-dir=dist --artifacts-dir=build",
+    "build:crx": "bun run build_crx.ts",
+    "dev:v2": "bun run build:manifestv2 && bun run build:bundle && web-ext run --source-dir=dist",
+    "dev:v3": "bun run build:manifestv3 && bun run build:bundle",
+    "typecheck": "tsc --noEmit"
+  }
+}

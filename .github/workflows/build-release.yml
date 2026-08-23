@@ -1,0 +1,99 @@
+name: Build & Release
+
+on:
+  push:
+    branches: [main, master]
+    tags: ["v*"]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  lint-and-check:
+    name: Lint & Typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: bun install
+
+      - name: Run Linter
+        run: bun run lint
+
+      - name: Run Typecheck
+        run: bun run typecheck
+
+  build:
+    name: Build Extensions
+    needs: lint-and-check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: bun install
+
+      # Build Manifest V3 (Chrome)
+      - name: Build Manifest V3 (Chrome)
+        run: bun run build:v3
+
+      - name: Package Manifest V3 ZIP
+        run: |
+          mkdir -p artifacts
+          cd dist && zip -r ../artifacts/downloader-extension-v3.zip . && cd ..
+          if [ -f build/downloader-extension.crx ]; then
+            cp build/downloader-extension.crx artifacts/
+          fi
+
+      # Build Manifest V2 (Firefox)
+      - name: Build Manifest V2 (Firefox)
+        run: bun run build:v2
+
+      - name: Package Manifest V2 ZIP
+        run: |
+          cd dist && zip -r ../artifacts/downloader-extension-v2.zip . && cd ..
+
+      - name: Upload Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: extension-builds
+          path: artifacts/*
+
+  release:
+    name: Create GitHub Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download Build Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: extension-builds
+          path: release-assets
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-assets/*
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
