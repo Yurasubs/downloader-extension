@@ -53,12 +53,36 @@ function injectInterceptor() {
 injectInterceptor()
 
 // ----------------------------------------------------------
+// Helper: Reset episode data if contentId changed
+// ----------------------------------------------------------
+
+function checkAndResetForContentId(newContentId: string) {
+    if (newContentId && newContentId !== currentEpisode.contentId) {
+        console.log(
+            `[CR-SubDL] Content ID changed from ${currentEpisode.contentId} to ${newContentId}. Resetting state.`
+        )
+        currentSubtitles = []
+        currentEpisode = {
+            seriesTitle: "",
+            seasonNumber: "",
+            episodeNumber: "",
+            episodeTitle: "",
+            contentId: newContentId
+        }
+    }
+}
+
+// ----------------------------------------------------------
 // Listen for CustomEvents from the interceptor
 // ----------------------------------------------------------
 
 window.addEventListener("cr-subtitle-dl:subtitles", ((event: CustomEvent<SubtitleEventDetail>) => {
     const detail = event.detail
     if (!detail) return
+
+    if (detail.contentId) {
+        checkAndResetForContentId(detail.contentId)
+    }
 
     const items: SubtitleItem[] = []
 
@@ -90,8 +114,7 @@ window.addEventListener("cr-subtitle-dl:subtitles", ((event: CustomEvent<Subtitl
 
     if (items.length > 0) {
         currentSubtitles = items
-
-        if (detail.contentId && !currentEpisode.contentId) {
+        if (detail.contentId) {
             currentEpisode.contentId = detail.contentId
         }
 
@@ -99,12 +122,16 @@ window.addEventListener("cr-subtitle-dl:subtitles", ((event: CustomEvent<Subtitl
         notifyPopup()
     }
 
-    console.log(`[CR-SubDL] Detected ${items.length} subtitle tracks`)
+    console.log(`[CR-SubDL] Detected ${items.length} subtitle tracks for ${currentEpisode.contentId}`)
 }) as EventListener)
 
 window.addEventListener("cr-subtitle-dl:episode", ((event: CustomEvent<EpisodeEventDetail>) => {
     const detail = event.detail
     if (!detail) return
+
+    if (detail.contentId && detail.contentId !== currentEpisode.contentId) {
+        checkAndResetForContentId(detail.contentId)
+    }
 
     currentEpisode = {
         seriesTitle: detail.seriesTitle || currentEpisode.seriesTitle,
@@ -115,6 +142,7 @@ window.addEventListener("cr-subtitle-dl:episode", ((event: CustomEvent<EpisodeEv
     }
 
     saveToStorage()
+    notifyPopup()
     console.log("[CR-SubDL] Episode metadata updated:", currentEpisode)
 }) as EventListener)
 
@@ -152,24 +180,17 @@ function notifyPopup() {
 
 browser.runtime.onMessage.addListener((message: any) => {
     if (message.type === "GET_CURRENT_SUBTITLES") {
-        if (currentSubtitles.length > 0) {
-            const data: StoredSubtitleData = {
-                subtitles: currentSubtitles,
-                episode: currentEpisode,
-                timestamp: Date.now()
-            }
-            return Promise.resolve({ type: "SUBTITLE_DATA_RESPONSE", data })
+        const data: StoredSubtitleData = {
+            subtitles: currentSubtitles,
+            episode: currentEpisode,
+            timestamp: Date.now()
         }
-
-        // Fallback to storage
-        return browser.storage.local.get("currentSubtitleData").then(res => {
-            return { type: "SUBTITLE_DATA_RESPONSE", data: res.currentSubtitleData || null }
-        })
+        return Promise.resolve({ type: "SUBTITLE_DATA_RESPONSE", data })
     }
 })
 
 // ----------------------------------------------------------
-// Initialize & Episode Extraction from DOM
+// DOM Extraction & SPA Navigation Observer
 // ----------------------------------------------------------
 
 function extractEpisodeFromPage() {
@@ -177,14 +198,17 @@ function extractEpisodeFromPage() {
     const watchMatch = url.match(/\/watch\/([A-Z0-9]+)/i)
 
     if (watchMatch) {
-        currentEpisode.contentId = watchMatch[1]
+        const contentId = watchMatch[1]
+        checkAndResetForContentId(contentId)
 
         const updateFromDOM = () => {
+            // Find episode title
             const titleEl = document.querySelector(
                 'h1[class*="heading"], [data-t="episode-title"], .erc-current-media-info h1, h1.title, .vilos-title-text, h1'
             )
+            // Find series title
             const seriesEl = document.querySelector(
-                'a[class*="heading"], [data-t="series-title"], .erc-current-media-info a, .show-title-link, a.title'
+                'a[class*="show-title"], a[class*="series"], a[class*="heading"], [data-t="series-title"], .erc-current-media-info a, .show-title-link'
             )
 
             let docTitle = document.title || ""
@@ -192,19 +216,26 @@ function extractEpisodeFromPage() {
                 docTitle = docTitle.replace(" - Crunchyroll", "").trim()
             }
 
-            if (titleEl?.textContent?.trim()) {
-                currentEpisode.episodeTitle = titleEl.textContent.trim()
-            } else if (docTitle) {
-                currentEpisode.episodeTitle = docTitle
+            const titleText = titleEl?.textContent?.trim() || docTitle
+            const seriesText = seriesEl?.textContent?.trim() || ""
+
+            if (titleText) {
+                currentEpisode.episodeTitle = titleText
+            }
+            if (seriesText) {
+                currentEpisode.seriesTitle = seriesText
             }
 
-            if (seriesEl?.textContent?.trim()) {
-                currentEpisode.seriesTitle = seriesEl.textContent.trim()
+            // Extract season/episode numbers from title strings
+            const epMatch = (titleText + " " + docTitle).match(/S(\d+)\s*E(\d+)|E(?:pisode)?\s*(\d+)/i)
+            if (epMatch) {
+                if (epMatch[1]) currentEpisode.seasonNumber = epMatch[1]
+                if (epMatch[2]) currentEpisode.episodeNumber = epMatch[2]
+                else if (epMatch[3]) currentEpisode.episodeNumber = epMatch[3]
             }
 
-            if (currentSubtitles.length > 0) {
-                saveToStorage()
-            }
+            saveToStorage()
+            notifyPopup()
         }
 
         updateFromDOM()
@@ -212,6 +243,20 @@ function extractEpisodeFromPage() {
         setTimeout(updateFromDOM, 2500)
     }
 }
+
+// Observe SPA navigation
+let lastUrl = window.location.href
+
+setInterval(() => {
+    if (window.location.href !== lastUrl) {
+        lastUrl = window.location.href
+        const watchMatch = lastUrl.match(/\/watch\/([A-Z0-9]+)/i)
+        if (watchMatch) {
+            checkAndResetForContentId(watchMatch[1])
+            extractEpisodeFromPage()
+        }
+    }
+}, 500)
 
 if (window.location.hostname.includes("crunchyroll.com")) {
     extractEpisodeFromPage()

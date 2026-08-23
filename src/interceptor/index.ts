@@ -208,11 +208,22 @@
                     docTitle = docTitle.replace(" - Crunchyroll", "").trim()
                 }
 
+                const titleText = titleEl?.textContent?.trim() || parts || docTitle
+                const seriesText = seriesEl?.textContent?.trim() || ""
+
+                let seasonNum = ""
+                let epNum = ""
+                const epMatch = (titleText + " " + docTitle).match(/S(\d+)\s*E(\d+)|E(?:pisode)?\s*(\d+)/i)
+                if (epMatch) {
+                    seasonNum = epMatch[1] || ""
+                    epNum = epMatch[2] || epMatch[3] || ""
+                }
+
                 dispatchEpisodeEvent({
-                    seriesTitle: seriesEl?.textContent?.trim() || "",
-                    seasonNumber: "",
-                    episodeNumber: "",
-                    episodeTitle: titleEl?.textContent?.trim() || parts || docTitle,
+                    seriesTitle: seriesText,
+                    seasonNumber: seasonNum,
+                    episodeNumber: epNum,
+                    episodeTitle: titleText,
                     contentId: contentId
                 })
             }
